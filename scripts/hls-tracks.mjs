@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseMaster, parseMedia, mediaDuration } from '../lib/hls/playlist.mjs'
-import { cleanVtt, MIN_SUBTITLE_CUES, parseRenditions, rewriteMaster, subtitlePlaylist } from '../lib/hls/tracks.mjs'
+import { cleanVtt, forcedSubtitles, MIN_SUBTITLE_CUES, parseRenditions, rewriteMaster, subtitlePlaylist } from '../lib/hls/tracks.mjs'
 
 const [source, out, limit] = process.argv.slice(2)
 if (!source || !out) {
@@ -19,7 +19,7 @@ if (!source || !out) {
 const TEXT_SUBTITLES = new Set(['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text'])
 
 const probe = JSON.parse(
-  execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name:stream_tags=language', '-of', 'json', source]).toString()
+  execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name:stream_tags=language,title:stream_disposition=forced', '-of', 'json', source]).toString()
 )
 const streams = probe.streams ?? []
 const audio = streams.filter((s) => s.codec_type === 'audio').map((s) => ({ code: s.tags?.language }))
@@ -64,10 +64,16 @@ if (subtitleStreams.length) {
     mkdirSync(path.join(out, dir), { recursive: true })
     writeFileSync(path.join(out, dir, 'index.vtt'), vtt)
     writeFileSync(path.join(out, dir, 'index.m3u8'), subtitlePlaylist(duration, 'index.vtt'))
-    subtitles.push({ code, uri: `${dir}/index.m3u8` })
+    subtitles.push({ code, uri: `${dir}/index.m3u8`, cues, forced: s.disposition?.forced === 1, title: s.tags?.title })
     console.log(`Subtítulos ${k} (${code ?? 'sin idioma'}): ${cues} líneas → ${dir}`)
   })
 }
+
+// Pistas de solo carteles: se nombran "<idioma> (solo carteles)" y van después de la completa
+forcedSubtitles(subtitles).forEach((forced, i) => {
+  subtitles[i].forced = forced
+  if (forced) console.log(`${subtitles[i].uri}: solo carteles`)
+})
 
 const hasAudioGroup = parseRenditions(master).renditions.some((r) => r.type === 'AUDIO')
 if (hasAudioGroup || subtitles.length) {

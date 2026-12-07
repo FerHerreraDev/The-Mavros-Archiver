@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseMedia } from '@/lib/hls/playlist.mjs'
-import { cleanVtt, languageInfo, parseRenditions, rewriteMaster, subtitlePlaylist, trackNames, validateRenditions } from '@/lib/hls/tracks.mjs'
+import { cleanVtt, forcedSubtitles, languageInfo, parseRenditions, rewriteMaster, subtitlePlaylist, trackNames, validateRenditions } from '@/lib/hls/tracks.mjs'
 
 // Master como lo deja ffmpeg con var_stream_map "a:0,agroup:audio … v:0,agroup:audio …"
 const FFMPEG_MASTER = [
@@ -72,6 +72,29 @@ describe('VID-12 subtítulos', () => {
     const { renditions, variantGroups } = parseRenditions(out)
     expect(renditions.map((r) => r.type)).toEqual(['SUBTITLES'])
     expect(variantGroups).toEqual([{ audio: null, subtitles: 'subs' }])
+  })
+
+  it('detecta las pistas de solo carteles: marcadas forced, por título o con < 1/4 de las líneas de otra del mismo idioma', () => {
+    // Clayface: español de carteles (29 líneas), español completo (1306), inglés (1503)
+    expect(forcedSubtitles([{ code: 'spa', cues: 29 }, { code: 'spa', cues: 1306 }, { code: 'eng', cues: 1503 }])).toEqual([true, false, false])
+    // Dos completas del mismo idioma (latino y España) o una SDH más larga: ninguna es de carteles
+    expect(forcedSubtitles([{ code: 'spa', cues: 422 }, { code: 'spa', cues: 418 }, { code: 'eng', cues: 410 }, { code: 'eng', cues: 1078 }])).toEqual([false, false, false, false])
+    // Una sola pista corta de su idioma no se compara con otros idiomas
+    expect(forcedSubtitles([{ code: 'spa', cues: 40 }, { code: 'eng', cues: 1500 }])).toEqual([false, false])
+    expect(forcedSubtitles([{ code: 'spa', cues: 300, forced: true }, { code: 'eng', cues: 300, title: 'English Forced' }, { code: 'spa', cues: 300, title: 'Forzados' }])).toEqual([true, true, true])
+  })
+
+  it('la de solo carteles se nombra aparte y va después de la completa', () => {
+    const out = rewriteMaster(FFMPEG_MASTER, {
+      audio: [{ code: 'spa' }, { code: 'eng' }],
+      subtitles: [{ code: 'spa', uri: 'sub-0/index.m3u8', forced: true }, { code: 'spa', uri: 'sub-1/index.m3u8' }, { code: 'eng', uri: 'sub-2/index.m3u8' }],
+    })
+    const subs = parseRenditions(out).renditions.filter((r) => r.type === 'SUBTITLES')
+    expect(subs.map((r) => [r.name, r.uri])).toEqual([
+      ['Español', 'sub-1/index.m3u8'],
+      ['Inglés', 'sub-2/index.m3u8'],
+      ['Español (solo carteles)', 'sub-0/index.m3u8'],
+    ])
   })
 
   it('limpia el WebVTT: quita anuncios, cuenta líneas y alinea con el video (X-TIMESTAMP-MAP)', () => {
