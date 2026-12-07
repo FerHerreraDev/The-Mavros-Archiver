@@ -51,6 +51,28 @@ export function UsersTable({ users }: { users: AdminUserRow[] }) {
   )
 }
 
+/**
+ * Copia un texto que todavía no llega del servidor. Safari solo deja escribir en el portapapeles
+ * durante el toque: con ClipboardItem se reserva en ese momento y el texto se entrega después.
+ * Donde no existe ClipboardItem se copia al llegar (Chrome y Firefox lo permiten).
+ */
+function copyWhenReady(text: Promise<string | undefined>): Promise<boolean> {
+  const blob = text.then((t) => {
+    if (!t) throw new Error('sin texto')
+    return new Blob([t], { type: 'text/plain' })
+  })
+  try {
+    const write =
+      typeof ClipboardItem === 'undefined'
+        ? blob.then((b) => b.text()).then((t) => navigator.clipboard.writeText(t))
+        : navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })])
+    return write.then(() => true, () => false)
+  } catch {
+    blob.catch(() => {})
+    return Promise.resolve(false)
+  }
+}
+
 function UserRow({ user }: { user: AdminUserRow }) {
   const [isPending, startTransition] = useTransition()
   // Qué botón se tocó: solo ese muestra el indicador; todos quedan bloqueados (UX-01)
@@ -138,19 +160,18 @@ function UserRow({ user }: { user: AdminUserRow }) {
                 disabled={isPending}
                 aria-label={`Copiar link de invitación de ${user.email}`}
                 aria-busy={busy('link')}
-                onClick={() =>
+                onClick={() => {
+                  const pending = inviteLinkAction({ userId: user.id })
+                  const copied = copyWhenReady(pending.then((r) => r.link))
                   run('link', async () => {
-                    const result = await inviteLinkAction({ userId: user.id })
+                    const result = await pending
                     if (!result.link) return result
                     setLink(result.link)
-                    try {
-                      await navigator.clipboard.writeText(result.link)
-                      return { success: `${result.success} Ya está copiado: pégalo en WhatsApp.` }
-                    } catch {
-                      return { success: `${result.success} Cópialo de abajo.` }
-                    }
+                    return (await copied)
+                      ? { success: `${result.success} Ya está copiado: pégalo en WhatsApp.` }
+                      : { success: `${result.success} Cópialo de abajo.` }
                   })
-                }
+                }}
               >
                 {busy('link') ? <Spinner /> : <Link2 className="h-3.5 w-3.5" />}
                 Copiar link
