@@ -77,14 +77,18 @@ class HttpPlaybackRepository(
         authorizedGet(client, http, "${config.siteUrl.trimEnd('/')}/api/playback/$movieId")
 }
 
-/** GET a la web con el access token de Supabase; sin sesión → 401 sin llamar */
-internal suspend fun authorizedGet(client: SupabaseClient, http: HttpClient, url: String): Pair<HttpStatusCode, String> {
-    val session = client.auth.currentSessionOrNull() ?: return HttpStatusCode.Unauthorized to ""
-    // Token por caducar (dura 1 h): se renueva antes de llamar (MOB-04)
+/** Token de la sesión, renovado si está por caducar (dura 1 h, MOB-04); null = sin sesión */
+internal suspend fun freshAccessToken(client: SupabaseClient): String? {
+    val session = client.auth.currentSessionOrNull() ?: return null
     if (session.expiresAt.toEpochMilliseconds() - System.currentTimeMillis() < 30_000) {
         runCatching { client.auth.refreshCurrentSession() }.onFailure { if (it is CancellationException) throw it }
     }
-    val token = client.auth.currentAccessTokenOrNull() ?: return HttpStatusCode.Unauthorized to ""
+    return client.auth.currentAccessTokenOrNull()
+}
+
+/** GET a la web con el access token de Supabase; sin sesión → 401 sin llamar */
+internal suspend fun authorizedGet(client: SupabaseClient, http: HttpClient, url: String): Pair<HttpStatusCode, String> {
+    val token = freshAccessToken(client) ?: return HttpStatusCode.Unauthorized to ""
     val res = http.get(url) { header(HttpHeaders.Authorization, "Bearer $token") }
     return res.status to res.bodyAsText()
 }

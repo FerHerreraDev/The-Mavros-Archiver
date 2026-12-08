@@ -83,11 +83,21 @@ test('WATCH-01 un user que abre un borrador o un slug inexistente → 404', asyn
   }
 })
 
-// Las destacadas son las más recientes de todo el catálogo: estas dos no corren a la vez
+// Las destacadas son las más recientes de todo el catálogo y otros archivos publican en paralelo
+// (p. ej. la serie de series-page.spec): estas van "publicadas" un año adelante para ser siempre las primeras
+async function featuredMovie(title: string, fields: Record<string, unknown>) {
+  const m = await movie(title, fields)
+  const ahead = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString()
+  // Cambiar solo published_at no toca el trigger (sigue publicada)
+  const { error } = await adminClient().from('movies').update({ published_at: ahead }).eq('id', m.id)
+  expect(error).toBeNull()
+  return m
+}
+
 test.describe.serial('CAT-07 portada', () => {
   test('CAT-07 portada: la destacada más reciente con su título, datos y "Reproducir"; se puede pausar y elegir', async ({ page }) => {
-    const first = await movie(`Destacada A ${tag}`, { status: 'published', synopsis: 'Primera.', backdrop_url: 'https://image.invalid/a.jpg', accent_color: '#c81e1e' })
-    const second = await movie(`Destacada B ${tag}`, { status: 'published', synopsis: 'Segunda.', backdrop_url: 'https://image.invalid/b.jpg', genres: [genre] })
+    const first = await featuredMovie(`Destacada A ${tag}`, { status: 'published', synopsis: 'Primera.', backdrop_url: 'https://image.invalid/a.jpg', accent_color: '#c81e1e' })
+    const second = await featuredMovie(`Destacada B ${tag}`, { status: 'published', synopsis: 'Segunda.', backdrop_url: 'https://image.invalid/b.jpg', genres: [genre] })
 
     await loginAs(page, viewer)
     const hero = page.getByRole('region', { name: 'Destacadas' })
@@ -112,8 +122,8 @@ test.describe.serial('CAT-07 portada', () => {
   })
 
   test('CAT-07 con "reducir movimiento" las destacadas no rotan solas', async ({ page }) => {
-    await movie(`Quieta A ${tag}`, { status: 'published', backdrop_url: 'https://image.invalid/a.jpg' })
-    await movie(`Quieta B ${tag}`, { status: 'published', backdrop_url: 'https://image.invalid/b.jpg' })
+    await featuredMovie(`Quieta A ${tag}`, { status: 'published', backdrop_url: 'https://image.invalid/a.jpg' })
+    await featuredMovie(`Quieta B ${tag}`, { status: 'published', backdrop_url: 'https://image.invalid/b.jpg' })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await loginAs(page, viewer)
     const hero = page.getByRole('region', { name: 'Destacadas' })

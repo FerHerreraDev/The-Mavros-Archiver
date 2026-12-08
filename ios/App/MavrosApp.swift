@@ -26,6 +26,8 @@ final class AppModel {
     let progress: ProgressRepository
     let playlists: PlaylistRepository
     let requests: RequestRepository
+    /// Fallos de la app que se mandan a la web (ERR-08)
+    let crashes: CrashReporter
     /// Descargas para ver sin internet (IPAD-13)
     let downloads = DownloadsModel()
     private(set) var session: SessionState = .loading
@@ -48,14 +50,22 @@ final class AppModel {
         progress = ProgressRepository(client: client)
         playlists = PlaylistRepository(client: client, auth: auth)
         requests = RequestRepository(client: client, auth: auth)
+        crashes = CrashReporter(reporter: ErrorReporter(config: config, auth: auth))
+        crashes.start()
         downloads.attach(self)
         Task { await listen() }
     }
 
     private func listen() async {
         var validated = false
+        var reported = false
         for await state in auth.states {
             session = state
+            // ERR-08: ya se sabe si hay sesión (el reporte dice de quién fue); se mandan los fallos pendientes
+            if state != .loading, !reported {
+                reported = true
+                Task { await crashes.flush() }
+            }
             // Al abrir: confirmar con el servidor que la sesión sigue valiendo (MOB-06)
             if case .signedIn = state, !validated {
                 validated = true

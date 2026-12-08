@@ -3,6 +3,7 @@ package com.mavros.archiver.mobile
 import android.app.Application
 import com.mavros.archiver.core.android.DefaultMavrosContainer
 import com.mavros.archiver.core.android.MavrosContainer
+import com.mavros.archiver.core.android.startCrashReporting
 import com.mavros.archiver.core.android.download.MavrosDownloads
 import com.mavros.archiver.core.data.MavrosConfig
 import com.mavros.archiver.core.data.SessionState
@@ -23,6 +24,8 @@ class MavrosApplication : Application() {
             this,
             MavrosConfig(supabaseUrl = BuildConfig.SUPABASE_URL, supabaseAnonKey = BuildConfig.SUPABASE_ANON_KEY, siteUrl = BuildConfig.SITE_URL),
         )
+        // ERR-07: los fallos llegan a Admin → Errores
+        container.startCrashReporting("android", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         // DL-06: sin sesión (cerrar sesión, sesión revocada) no queda nada descargado ni progreso guardado
         container.appScope.launch {
             container.auth.session.collect { state ->
