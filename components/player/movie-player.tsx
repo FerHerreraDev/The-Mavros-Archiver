@@ -48,11 +48,12 @@ export function MoviePlayer({ movieId, title, poster, initialUrl, initialExpires
   const [showNext, setShowNext] = useState(false)
 
   // --- Token --------------------------------------------------------------
+  // refresh y scheduleRefresh se llaman entre sí: el temporizador usa siempre la última refresh vía ref
+  const refreshRef = useRef<() => Promise<boolean>>(async () => false)
   const scheduleRefresh = useCallback((expiresAt: string) => {
     clearTimeout(refreshTimer.current)
     const wait = Math.max(0, Date.parse(expiresAt) - Date.now() - REFRESH_BEFORE_MS)
-    refreshTimer.current = setTimeout(() => void refresh(), wait)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    refreshTimer.current = setTimeout(() => void refreshRef.current(), wait)
   }, [])
 
   const refresh = useCallback(async () => {
@@ -73,6 +74,10 @@ export function MoviePlayer({ movieId, title, poster, initialUrl, initialExpires
     })()
     return refreshing.current
   }, [movieId, scheduleRefresh])
+
+  useEffect(() => {
+    refreshRef.current = refresh
+  }, [refresh])
 
   useEffect(() => {
     scheduleRefresh(initialExpiresAt)

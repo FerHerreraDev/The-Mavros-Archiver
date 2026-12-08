@@ -17,7 +17,8 @@ test('SEC-01 el bundle del navegador no contiene la service role key', async () 
   const { serviceRoleKey } = readLocalSupabase()
   const leaks = filesUnder(staticDir).filter((file) => {
     const content = readFileSync(file, 'utf8')
-    return content.includes(serviceRoleKey) || /sb_secret_/.test(content) || content.includes('SUPABASE_SERVICE_ROLE_KEY')
+    // supabase-js trae el texto "sb_secret_" para validar prefijos (startsWith); solo cuenta si va seguido de una clave real
+    return content.includes(serviceRoleKey) || /sb_secret_[A-Za-z0-9_-]{16,}/.test(content) || content.includes('SUPABASE_SERVICE_ROLE_KEY')
   })
   expect(leaks.map((f) => path.relative(process.cwd(), f))).toEqual([])
 })

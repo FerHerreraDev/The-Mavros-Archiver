@@ -63,7 +63,7 @@ describe('pedidos (REQ-01)', () => {
   })
 
   it('título de 1 a 200 caracteres sin espacios sobrantes, nota de hasta 500', async () => {
-    for (const bad of [{ title: '' }, { title: '  Espacios ' }, { title: 'x'.repeat(201) }, { title: 'Nota larga', note: 'n'.repeat(501) }]) {
+    for (const bad of [{ title: '' }, { title: '  Espacios ' }, { title: 'x'.repeat(201) }, { title: 'Nota larga', note: 'n'.repeat(501) }] as Record<string, unknown>[]) {
       expect((await asBeto.from('movie_requests').insert(bad)).error, JSON.stringify(bad).slice(0, 40)).not.toBeNull()
     }
   })

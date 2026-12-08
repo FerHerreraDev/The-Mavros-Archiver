@@ -20,7 +20,7 @@ const insert = async (table: 'movies' | 'series', fields: Record<string, unknown
 describe.each(['movies', 'series'] as const)('%s: datos de la portada', (table) => {
   it('sin nada: reparto vacío, lo demás null', async () => {
     const slug = `test-extras-default-${table}-${tag}`
-    const base = table === 'movies' ? { slug, title: 'X', duration_seconds: 60, hls_path: 'movies/t/master.m3u8' } : { slug, title: 'X' }
+    const base: Record<string, unknown> = table === 'movies' ? { slug, title: 'X', duration_seconds: 60, hls_path: 'movies/t/master.m3u8' } : { slug, title: 'X' }
     const { data } = await adminClient().from(table).insert(base).select('backdrop_url, logo_url, logo_image_url, trailer_key, cast, accent_color').single()
     expect(data).toEqual({ backdrop_url: null, logo_url: null, logo_image_url: null, trailer_key: null, cast: [], accent_color: null })
   })
