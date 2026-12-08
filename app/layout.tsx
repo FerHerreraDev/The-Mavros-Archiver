@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Suspense } from "react";
 import { NavigationProgress } from "@/components/ui/navigation-progress";
+import { ErrorReporter } from "@/components/errors/error-reporter";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -26,6 +27,7 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>
+        <ErrorReporter />
         {children}
       </body>
     </html>

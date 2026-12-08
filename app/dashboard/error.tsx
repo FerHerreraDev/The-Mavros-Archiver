@@ -3,11 +3,13 @@
 import { useEffect } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { StatusPage } from '@/components/ui/status-page'
+import { reportClientError } from '@/lib/errors/client'
 
 // Nunca muestra el mensaje técnico del error al usuario (OPS-06); solo el digest para soporte
 export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error('[DASHBOARD] Error inesperado:', error)
+    reportClientError(error) // ERR-03 (si trae digest, el servidor ya lo guardó)
   }, [error])
 
   return (
