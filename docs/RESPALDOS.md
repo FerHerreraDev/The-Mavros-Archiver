@@ -58,7 +58,7 @@ Si falta algún secreto, el run falla con "Faltan secretos del repo: …" y GitH
    ```
 3. **Crea un proyecto nuevo en Supabase** y aplícale las migraciones del repo:
    ```bash
-   pnpm exec supabase db push --db-url 'postgresql://…proyecto nuevo…'
+   pnpm exec supabase db push --remote='postgresql://…proyecto nuevo…'
    ```
 4. **Carga los datos.** Es todo o nada: si algo falla, no queda nada a medias.
    ```bash

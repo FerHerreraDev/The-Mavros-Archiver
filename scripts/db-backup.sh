@@ -21,11 +21,11 @@ SUPABASE=${SUPABASE_BIN:-supabase}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-"$SUPABASE" db dump --db-url "$SUPABASE_DB_URL" --role-only -f "$WORK/roles.sql"
-"$SUPABASE" db dump --db-url "$SUPABASE_DB_URL" -f "$WORK/schema.sql"
+"$SUPABASE" db dump --remote="$SUPABASE_DB_URL" --role-only -f "$WORK/roles.sql"
+"$SUPABASE" db dump --remote="$SUPABASE_DB_URL" -f "$WORK/schema.sql"
 # Tablas internas de Storage que la app no usa y que el usuario postgres no puede escribir al restaurar
 SKIP=storage.buckets_analytics,storage.buckets_vectors,storage.vector_indexes,storage.iceberg_namespaces,storage.iceberg_tables,supabase_functions.hooks
-"$SUPABASE" db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -x "$SKIP" -f "$WORK/data.sql"
+"$SUPABASE" db dump --remote="$SUPABASE_DB_URL" --data-only --use-copy -x "$SKIP" -f "$WORK/data.sql"
 
 # Un respaldo sin usuarios o sin películas no sirve: mejor fallar y que llegue el aviso
 for table in '"auth"."users"' '"public"."movies"' '"public"."profiles"'; do
