@@ -10,6 +10,8 @@ export type LocalSupabase = {
   anonKey: string
   serviceRoleKey: string
   mailpitUrl: string
+  /** Conexión directa a Postgres local (respaldos, OPS-09) */
+  dbUrl: string
 }
 
 export const E2E_PORT = 3100
@@ -45,10 +47,12 @@ export function readLocalSupabase(): LocalSupabase {
     anonKey: status.ANON_KEY,
     serviceRoleKey: status.SERVICE_ROLE_KEY,
     mailpitUrl: status.MAILPIT_URL ?? status.INBUCKET_URL,
+    dbUrl: status.DB_URL,
   }
 
   assertLocalUrl(local.url)
   assertLocalUrl(local.mailpitUrl)
+  assertLocalUrl(local.dbUrl)
 
   cached = local
   return local

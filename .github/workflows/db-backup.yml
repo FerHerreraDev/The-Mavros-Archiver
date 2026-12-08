@@ -1,0 +1,58 @@
+name: Respaldo de la base
+
+# OPS-09: el plan gratis de Supabase no respalda la base. Cada noche se guarda una copia
+# cifrada en el bucket privado mavros-backups de R2 (se borra sola a los 30 días).
+# Secretos y cómo restaurar: docs/RESPALDOS.md
+on:
+  schedule:
+    - cron: '0 9 * * *' # 3:00 a. m. en la Ciudad de México
+  workflow_dispatch:
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      # R2 no necesita los checksums extra que la CLI de AWS manda por defecto
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          missing=""
+          for v in SUPABASE_DB_URL BACKUP_PASSPHRASE R2_ACCOUNT_ID AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Faltan secretos del repo:$missing (ver docs/RESPALDOS.md)"
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Dump and encrypt
+        id: dump
+        run: echo "file=$(scripts/db-backup.sh "$RUNNER_TEMP/backup" | tail -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to R2
+        run: |
+          aws s3 cp "${{ steps.dump.outputs.file }}" s3://mavros-backups/db/ \
+            --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+          echo "Respaldo subido: db/$(basename "${{ steps.dump.outputs.file }}") ($(du -h "${{ steps.dump.outputs.file }}" | cut -f1))"
