@@ -36,7 +36,10 @@ val releaseKeys: Properties? = File(System.getProperty("user.home"), ".mavros/ke
 
 android {
     namespace = "com.mavros.archiver.mobile"
-    compileSdk = 37
+    // Compose 1.13 (bom 2026.12) pide compilar contra Android 37.1; minSdk y targetSdk no cambian
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.mavros.archiver"

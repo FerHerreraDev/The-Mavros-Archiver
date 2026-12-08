@@ -10,7 +10,7 @@ let package = Package(
         .library(name: "MavrosData", targets: ["MavrosData"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/supabase/supabase-swift", exact: "2.55.5"),
+        .package(url: "https://github.com/supabase/supabase-swift", exact: "2.55.8"),
     ],
     targets: [
         // Modelos y reglas puras: mismas que lib/*.ts y core:model de Android (IPAD-02)

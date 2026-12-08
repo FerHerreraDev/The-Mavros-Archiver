@@ -64,10 +64,11 @@ test('WATCH-02 / WATCH-04 se reproduce de verdad, con controles y datos de la pe
   await expect(page.getByRole('heading', { name: 'E2E Reproducción' })).toBeVisible()
   await expect(page.getByText('Sinopsis de prueba.')).toBeVisible()
   await expect(page.getByText(/2026 · 12 s · prueba/)).toBeVisible()
-  await expect(page.getByRole('button', { name: /fullscreen|pantalla completa/i }).first()).toBeAttached()
 
   await play(page)
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(2)
+  // video.js 10.8 monta la barra de controles al empezar a reproducir (antes solo el botón grande)
+  await expect(page.getByRole('button', { name: /fullscreen|pantalla completa/i }).first()).toBeAttached()
 
   // Las peticiones de video van al Worker con token
   const src = await video(page).evaluate((v: HTMLVideoElement) => v.currentSrc)
