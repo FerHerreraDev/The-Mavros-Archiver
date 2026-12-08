@@ -30,7 +30,7 @@
     "android:release": "node scripts/android-release.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.12",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "@videojs/hlsjs-video": "10.2.0",
