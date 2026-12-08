@@ -42,6 +42,19 @@ public enum ProgressRules {
         return ratio >= continueMinRatio && ratio < finishedRatio
     }
 
+    /// ¿Ya la vio? Desde 95 %, igual que "terminada" (WATCHED-01)
+    public static func isWatched(_ position: Double?, duration: Int) -> Bool {
+        guard let position, duration > 0 else { return false }
+        return position / Double(duration) >= finishedRatio
+    }
+
+    /// Texto del botón "Marcar como vista": un episodio es "visto", una película "vista" (WATCHED-01)
+    public static func watchedLabel(_ detail: MovieDetail) -> String {
+        let episode = detail.movie.seriesId != nil
+        if isWatched(detail.positionSeconds, duration: detail.movie.durationSeconds) { return episode ? "Visto" : "Vista" }
+        return episode ? "Marcar como visto" : "Marcar como vista"
+    }
+
     public static func progressRatio(_ position: Double, duration: Int) -> Double {
         guard duration > 0 else { return 0 }
         return min(1, max(0, position / Double(duration)))

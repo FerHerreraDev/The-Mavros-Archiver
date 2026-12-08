@@ -1,6 +1,6 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
-import { isInProgress } from '@/lib/progress'
+import { isInProgress, isWatched } from '@/lib/progress'
 import { nextEpisode, nextUp, seriesContinue, sortEpisodes, type EpisodeProgress } from '@/lib/series'
 import { formatDuration, seriesCount, similarTitles, type Movie, type Series } from '@/lib/movies'
 
@@ -194,7 +194,11 @@ export async function getCatalog(genre?: string) {
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
     .slice(0, FEATURED_MAX)
 
-  return { genres, recent: byGenre(allMovies), series: byGenre(allSeries), continueWatching, featured }
+  // Marca "Vista" en las tarjetas (WATCHED-03)
+  const watched = new Set(rows.filter((p) => p.movies && isWatched(Number(p.position_seconds), p.movies.duration_seconds)).map((p) => p.movies.id))
+  const recent = byGenre(allMovies).map((m) => ({ ...m, watched: watched.has(m.id) }))
+
+  return { genres, recent, series: byGenre(allSeries), continueWatching, featured }
 }
 
 /**

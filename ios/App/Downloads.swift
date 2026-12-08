@@ -62,6 +62,11 @@ final class LocalProgress {
         entries.filter(\.value.pending).mapValues { ($0.position, $0.at) }
     }
 
+    func remove(_ id: String) {
+        entries[id] = nil
+        persist()
+    }
+
     func clear() {
         entries = [:]
         persist()
@@ -211,16 +216,27 @@ final class DownloadsModel: NSObject {
 
     // MARK: - Progreso sin internet (DL-05)
 
-    func save(progress position: Double, movieId: String) async {
-        guard let app else { return }
+    /// nil = se guardó; .network = quedó pendiente en el iPad y se manda al reconectar
+    @discardableResult
+    func save(progress position: Double, movieId: String) async -> DataError? {
+        guard let app else { return .server }
         let at = Int64(Date().timeIntervalSince1970 * 1000)
         progress.put(movieId, position: position, at: at)
         do {
             try await app.progress.save(movieId: movieId, position: position)
             progress.markSent(movieId, at: at)
+            return nil
         } catch {
             if error != .network { progress.markSent(movieId, at: at) }
+            return error
         }
+    }
+
+    /// "No vista" (WATCHED-02): también se olvida lo guardado en el iPad, para que no regrese al reconectar
+    func clearProgress(movieId: String) async throws(DataError) {
+        guard let app else { throw .server }
+        progress.remove(movieId)
+        try await app.progress.clear(movieId: movieId)
     }
 
     /// Con conexión: manda lo visto sin internet que sea más nuevo que lo del servidor

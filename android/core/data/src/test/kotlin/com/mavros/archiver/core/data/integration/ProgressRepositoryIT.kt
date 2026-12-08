@@ -82,4 +82,26 @@ class ProgressRepositoryIT {
         val (progress, _) = session(viewer)
         assertIs<DataResult.Failure>(progress.save(id, 20.0))
     }
+
+    @Test fun `WATCHED-01 WATCHED-02 vista al final y no vista borra solo el mio`() = runBlocking<Unit> {
+        val id = LocalSupabase.insertMovie(emptyMap()).also { movies += it }
+        val (mine, myCatalog) = session(viewer)
+        val (theirs, theirCatalog) = session(other)
+        theirs.save(id, 70.0)
+        mine.save(id, 40.0)
+
+        val duration = assertIs<DataResult.Success<MovieDetail?>>(myCatalog.movie(id)).value!!.movie.durationSeconds.toDouble()
+        assertIs<DataResult.Success<Unit>>(mine.save(id, duration))
+        assertEquals(duration, myCatalog.position(id))
+
+        val heard = mutableListOf<String>()
+        val job = launch(kotlinx.coroutines.Dispatchers.Unconfined) { mine.saved.collect { heard += it } }
+        assertIs<DataResult.Success<Unit>>(mine.clear(id))
+        job.cancel()
+        assertEquals(listOf(id), heard, "la pantalla que lo muestra se recarga")
+        assertEquals(null, myCatalog.position(id))
+        assertEquals(70.0, theirCatalog.position(id), "el de otro no se toca")
+        // Quitar lo que no está no falla
+        assertIs<DataResult.Success<Unit>>(mine.clear(id))
+    }
 }

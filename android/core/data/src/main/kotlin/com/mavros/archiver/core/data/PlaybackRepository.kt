@@ -32,6 +32,9 @@ interface PlaybackRepository {
 interface ProgressRepository {
     suspend fun save(movieId: String, positionSeconds: Double): DataResult<Unit>
 
+    /** Borra el progreso de esa película: "marcar como no vista" (WATCHED-02) */
+    suspend fun clear(movieId: String): DataResult<Unit>
+
     /** id de cada película cuyo progreso se acaba de guardar en el servidor (MOB-19) */
     val saved: SharedFlow<String>
 }
@@ -97,6 +100,16 @@ internal suspend fun authorizedGet(client: SupabaseClient, http: HttpClient, url
 class SupabaseProgressRepository(private val client: SupabaseClient) : ProgressRepository {
     private val _saved = MutableSharedFlow<String>(extraBufferCapacity = 16)
     override val saved: SharedFlow<String> = _saved
+
+    override suspend fun clear(movieId: String): DataResult<Unit> = try {
+        client.from("watch_progress").delete { filter { eq("movie_id", movieId) } }
+        _saved.tryEmit(movieId)
+        DataResult.Success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        DataResult.Failure(e.toDataError())
+    }
 
     override suspend fun save(movieId: String, positionSeconds: Double): DataResult<Unit> = try {
         client.from("watch_progress").upsert(

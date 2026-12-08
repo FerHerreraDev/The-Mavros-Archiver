@@ -15,6 +15,7 @@ interface LocalProgress {
     fun markSent(movieId: String, atMs: Long)
     /** movieId → (posición, cuándo) de lo que falta mandar */
     fun pending(): Map<String, Pair<Double, Long>>
+    fun remove(movieId: String)
     fun clear()
 }
 
@@ -38,6 +39,8 @@ class PrefsLocalProgress(context: Context) : LocalProgress {
     override fun pending() = prefs.all.keys.mapNotNull { id ->
         read(id)?.takeIf { it.optBoolean("pending") }?.let { id to (it.optDouble("position") to it.optLong("at")) }
     }.toMap()
+
+    override fun remove(movieId: String) = prefs.edit().remove(movieId).apply()
 
     override fun clear() = prefs.edit().clear().apply()
 }
@@ -63,6 +66,12 @@ class OfflineAwareProgressRepository(
         // Un error que no es de red (sesión inválida, servidor) no se reintenta solo
         else if ((result as DataResult.Failure).error != DataError.Network) local.markSent(movieId, at)
         return result
+    }
+
+    /** "No vista" (WATCHED-02): también se olvida lo guardado en el aparato, para que no regrese al reconectar */
+    override suspend fun clear(movieId: String): DataResult<Unit> {
+        local.remove(movieId)
+        return inner.clear(movieId)
     }
 
     fun position(movieId: String) = local.position(movieId)

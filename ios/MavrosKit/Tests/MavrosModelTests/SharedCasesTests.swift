@@ -19,7 +19,7 @@ func progress(_ list: [Prog]) -> [EpisodeProgress] { list.map { EpisodeProgress(
 struct ProgressCases {
     struct Case: Decodable { let position: Double?; let duration: Int; let expected: Double }
     struct BoolCase: Decodable { let position: Double?; let duration: Int; let expected: Bool }
-    struct Cases: Decodable { let resumePosition: [Case]; let isInProgress: [BoolCase] }
+    struct Cases: Decodable { let resumePosition: [Case]; let isInProgress: [BoolCase]; let isWatched: [BoolCase] }
 
     @Test func resumePosition() throws {
         let cases = try JSONDecoder().decode(Cases.self, from: fixture("progress-cases.json"))
@@ -31,6 +31,13 @@ struct ProgressCases {
         let cases = try JSONDecoder().decode(Cases.self, from: fixture("progress-cases.json"))
         #expect(!cases.isInProgress.isEmpty)
         for c in cases.isInProgress { #expect(ProgressRules.isInProgress(c.position ?? 0, duration: c.duration) == c.expected, "isInProgress(\(String(describing: c.position)), \(c.duration))") }
+    }
+
+    @Test("WATCHED-01 isWatched coincide con la web y Android")
+    func isWatched() throws {
+        let cases = try JSONDecoder().decode(Cases.self, from: fixture("progress-cases.json"))
+        #expect(!cases.isWatched.isEmpty)
+        for c in cases.isWatched { #expect(ProgressRules.isWatched(c.position, duration: c.duration) == c.expected, "isWatched(\(String(describing: c.position)), \(c.duration))") }
     }
 }
 

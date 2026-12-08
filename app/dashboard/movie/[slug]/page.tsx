@@ -3,13 +3,14 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, Play, UserRound } from 'lucide-react'
 import { getMovieDetail } from '@/lib/data/catalog'
 import { formatDuration, formatTimestamp } from '@/lib/movies'
-import { isInProgress, progressRatio, resumePosition } from '@/lib/progress'
+import { isInProgress, isWatched, progressRatio, resumePosition } from '@/lib/progress'
 import { playlistMembership } from '@/lib/data/playlists'
 import { PosterImage } from '@/components/catalog/poster-image'
 import { MovieCard } from '@/components/catalog/movie-card'
 import { CatalogRow } from '@/components/catalog/catalog-row'
 import { TrailerButton } from '@/components/catalog/trailer-button'
 import { AddToList } from '@/components/lists/add-to-list'
+import { WatchedButton } from '@/components/catalog/watched-button'
 import { cn } from '@/lib/utils'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -98,6 +99,8 @@ export default async function MoviePage({ params }: { params: Promise<{ slug: st
             </Link>
             {movie.trailer_key && <TrailerButton trailerKey={movie.trailer_key} title={movie.title} />}
             <AddToList target={{ movieId: movie.id }} lists={lists} />
+            {/* Un borrador (vista previa de admin) no se marca */}
+            {movie.status === 'published' && <WatchedButton movieId={movie.id} watched={isWatched(positionSeconds, movie.duration_seconds)} title={movie.title} />}
           </div>
         </div>
       </section>

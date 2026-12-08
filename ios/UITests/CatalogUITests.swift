@@ -88,6 +88,33 @@ final class CatalogUITests: XCTestCase {
         XCTAssertFalse(app.buttons["open-series"].exists, "una película no tiene Ver episodios")
     }
 
+    /// WATCHED-01 / WATCHED-02: marcar como vista y quitarlo desde el detalle (termina como empezó: sin progreso)
+    func testWATCHED01_MarkMovieAsWatchedAndUndo() {
+        let app = launch()
+        signIn(app)
+        dismissSavePassword(app)
+        let movie = app.buttons["Ver Película iPad"]
+        XCTAssertTrue(reveal(movie, in: app))
+        movie.tap()
+        let watched = app.buttons["watched"]
+        XCTAssertTrue(watched.waitForExistence(timeout: 15))
+        XCTAssertTrue(watched.label.contains("Marcar como vista"))
+
+        watched.tap()
+        XCTAssertTrue(waitForLabel(app.buttons["watched"], "Vista"))
+        // Sobrevive a salir y volver a entrar (se guardó en el servidor)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(reveal(movie, in: app))
+        movie.tap()
+        XCTAssertTrue(app.buttons["watched"].waitForExistence(timeout: 15))
+        XCTAssertTrue(waitForLabel(app.buttons["watched"], "Vista"))
+        XCTAssertTrue(app.buttons["play"].label.contains("Reproducir"))
+
+        app.buttons["watched"].tap()
+        XCTAssertTrue(waitForLabel(app.buttons["watched"], "Marcar como vista"))
+        XCTAssertFalse(app.staticTexts["watched-error"].exists)
+    }
+
     func testIPAD12_SearchWithoutAccentsAndRequestWhenNothingMatches() {
         let app = launch()
         signIn(app)

@@ -120,6 +120,26 @@ class ScreensTest {
         assertEquals(754.0, playedFrom)
     }
 
+    @Test fun `WATCHED-01 detalle - marcar como vista y el error si falla`() {
+        var toggles = 0
+        content {
+            DetailContent(DetailUiState.Content(MovieDetail(movie("1", "Akira", duration = 7440), 7440.0)), {}, {}, {}, onToggleWatched = { toggles++ }, watchedError = DataError.Network)
+        }
+        compose.onNodeWithTag("watched").assertTextContains("Vista")
+        compose.onNodeWithTag("watched").performClick()
+        assertEquals(1, toggles)
+        compose.onNodeWithTag("watched-error").assertTextContains("Sin conexión: no se pudo quitar. Intenta de nuevo.")
+        compose.onNodeWithText("Reproducir").assertIsDisplayed()
+    }
+
+    @Test fun `WATCHED-01 sin progreso dice marcar como vista y ocupado no se toca`() {
+        var toggles = 0
+        content { DetailContent(DetailUiState.Content(MovieDetail(movie("1", "Akira"), null), watchedBusy = true), {}, {}, {}, onToggleWatched = { toggles++ }) }
+        compose.onNodeWithTag("watched").assertTextContains("Marcar como vista")
+        compose.onNodeWithTag("watched").assertIsNotEnabled()
+        compose.onNodeWithTag("watched-error").assertDoesNotExist()
+    }
+
     @Test fun `MOB-08 detalle no disponible`() {
         content { DetailContent(DetailUiState.NotAvailable, {}, {}, {}) }
         compose.onNodeWithText("Esta película no está disponible.").assertIsDisplayed()

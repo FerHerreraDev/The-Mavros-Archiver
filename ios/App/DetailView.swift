@@ -17,6 +17,8 @@ struct DetailView: View {
     @Binding var path: NavigationPath
     @State private var state: Loadable<MovieDetail?> = .loading
     @State private var playing: PlayRequest?
+    @State private var watchedBusy = false
+    @State private var watchedError: String?
 
     var body: some View {
         Group {
@@ -39,6 +41,46 @@ struct DetailView: View {
             if case .loaded = state { return }
             state = .failed(error)
         }
+    }
+
+    /// "Marcar como vista" / "Vista" (WATCHED-01): vista = progreso al final; no vista = se borra
+    private func watchedButton(_ detail: MovieDetail) -> some View {
+        let watched = ProgressRules.isWatched(detail.positionSeconds, duration: detail.movie.durationSeconds)
+        return Button {
+            Task { await toggleWatched(detail, watched: watched) }
+        } label: {
+            Label(ProgressRules.watchedLabel(detail), systemImage: watched ? "checkmark.circle.fill" : "eye")
+        }
+        .buttonStyle(.bordered)
+        .tint(watched ? Theme.accent : nil)
+        .disabled(watchedBusy)
+        .accessibilityIdentifier("watched")
+        .accessibilityValue(watched ? "Vista" : "No vista")
+    }
+
+    /// Se ve al instante; si falla, regresa y dice por qué. Sin red, "vista" queda pendiente en el iPad (DL-05)
+    private func toggleWatched(_ detail: MovieDetail, watched: Bool) async {
+        let duration = Double(detail.movie.durationSeconds)
+        watchedBusy = true
+        watchedError = nil
+        var optimistic = detail
+        optimistic.positionSeconds = watched ? nil : duration
+        state = .loaded(optimistic)
+        var failure: DataError?
+        if watched {
+            do { try await model.downloads.clearProgress(movieId: detail.movie.id) } catch { failure = error }
+        } else if let error = await model.downloads.save(progress: duration, movieId: detail.movie.id), error != .network {
+            failure = error
+        }
+        if let failure {
+            state = .loaded(detail)
+            watchedError = switch failure {
+            case .network: "Sin conexión: no se pudo quitar. Intenta de nuevo."
+            case .unauthorized: "Tu sesión expiró. Vuelve a entrar."
+            case .server: "No se pudo guardar. Intenta de nuevo."
+            }
+        }
+        watchedBusy = false
     }
 
     private func content(_ detail: MovieDetail) -> some View {
@@ -72,6 +114,10 @@ struct DetailView: View {
                         }
                         AddToListButton(target: .movie(movie.id))
                         DownloadButton(movie: OfflineMovie(movie: movie, series: detail.series))
+                        watchedButton(detail)
+                    }
+                    if let watchedError {
+                        Text(watchedError).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("watched-error")
                     }
                     if let synopsis = movie.synopsis { Text(synopsis).padding(.top, 4) }
                 }

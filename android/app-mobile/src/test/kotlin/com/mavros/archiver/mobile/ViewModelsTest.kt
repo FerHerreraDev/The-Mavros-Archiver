@@ -9,6 +9,7 @@ import com.mavros.archiver.core.android.catalog.CatalogViewModel
 import com.mavros.archiver.core.android.detail.DetailUiState
 import com.mavros.archiver.core.android.detail.DetailViewModel
 import com.mavros.archiver.core.android.detail.playLabel
+import com.mavros.archiver.core.android.detail.watchedLabel
 import com.mavros.archiver.mobile.login.INVALID_CREDENTIALS_MESSAGE
 import com.mavros.archiver.mobile.login.LoginViewModel
 import com.mavros.archiver.mobile.login.NETWORK_MESSAGE
@@ -166,6 +167,62 @@ class ViewModelsTest {
 
         repo.detailResult = DataResult.Failure(DataError.Server)
         assertEquals(DataError.Server, assertIs<DetailUiState.Error>(DetailViewModel(repo, "1").state.value).error)
+    }
+
+    @Test fun `WATCHED-01 marcar como vista deja el progreso al final y quitarlo lo borra`() {
+        val repo = FakeCatalogRepository()
+        val progress = FakeProgressRepository()
+        repo.detailResult = DataResult.Success(MovieDetail(movie("1", duration = 6000), 754.0))
+        val vm = DetailViewModel(repo, "1", progress)
+
+        // El servidor ya la tiene al final cuando la pantalla se recarga
+        repo.detailResult = DataResult.Success(MovieDetail(movie("1", duration = 6000), 6000.0))
+        vm.toggleWatched()
+        assertEquals(listOf("1" to 6000.0), progress.writes)
+        val watched = assertIs<DetailUiState.Content>(vm.state.value)
+        assertEquals(6000.0, watched.detail.positionSeconds)
+        assertFalse(watched.watchedBusy)
+        assertEquals("Vista", watchedLabel(watched.detail))
+        assertEquals("Reproducir", playLabel(watched.detail))
+
+        repo.detailResult = DataResult.Success(MovieDetail(movie("1", duration = 6000), null))
+        vm.toggleWatched()
+        assertEquals(listOf("1"), progress.cleared)
+        val unwatched = assertIs<DetailUiState.Content>(vm.state.value)
+        assertNull(unwatched.detail.positionSeconds)
+        assertEquals("Marcar como vista", watchedLabel(unwatched.detail))
+        assertNull(vm.watchedError.value)
+    }
+
+    @Test fun `WATCHED-01 si falla regresa y dice por que y sin red vista queda pendiente`() {
+        val repo = FakeCatalogRepository()
+        val progress = FakeProgressRepository()
+        repo.detailResult = DataResult.Success(MovieDetail(movie("1", duration = 6000), 6000.0))
+        val vm = DetailViewModel(repo, "1", progress)
+
+        progress.failWith = DataError.Server
+        vm.toggleWatched()
+        assertEquals(6000.0, assertIs<DetailUiState.Content>(vm.state.value).detail.positionSeconds, "sigue vista")
+        assertEquals(DataError.Server, vm.watchedError.value)
+
+        // Quitarla sin red no se puede: regresa
+        progress.failWith = DataError.Network
+        vm.toggleWatched()
+        assertEquals(6000.0, assertIs<DetailUiState.Content>(vm.state.value).detail.positionSeconds)
+        assertEquals(DataError.Network, vm.watchedError.value)
+
+        // Marcarla sin red sí: queda pendiente en el aparato (DL-05) y se ve marcada
+        repo.detailResult = DataResult.Success(MovieDetail(movie("2", duration = 6000), 100.0))
+        val other = DetailViewModel(repo, "2", progress)
+        other.toggleWatched()
+        assertEquals(6000.0, assertIs<DetailUiState.Content>(other.state.value).detail.positionSeconds)
+        assertNull(other.watchedError.value)
+    }
+
+    @Test fun `WATCHED-01 un episodio es visto`() {
+        val ep = movie("e", duration = 1500).copy(seriesId = "s", seasonNumber = 1, episodeNumber = 2)
+        assertEquals("Marcar como visto", watchedLabel(MovieDetail(ep, null)))
+        assertEquals("Visto", watchedLabel(MovieDetail(ep, 1500.0)))
     }
 
     @Test fun `MOB-08 texto del boton segun el progreso (reglas PRG-02)`() {

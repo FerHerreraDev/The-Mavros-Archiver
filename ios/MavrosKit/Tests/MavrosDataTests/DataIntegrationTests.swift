@@ -123,6 +123,31 @@ struct DataIntegrationTests {
         }
     }
 
+    @Test("WATCHED-01 / WATCHED-02 vista al final y no vista borra solo el mío")
+    func watched() async throws {
+        try await cleaningUp { cleanup in
+            let viewer = try await LocalSupabase.createUser("ipad-watched")
+            let other = try await LocalSupabase.createUser("ipad-watched-other")
+            let movie = try await LocalSupabase.insertMovie()
+            cleanup.add { await LocalSupabase.deleteMovies([movie]); await LocalSupabase.deleteUser(viewer.id); await LocalSupabase.deleteUser(other.id) }
+            let (_, catalog, _, progress) = try await LocalSupabase.app(viewer)
+            let (_, theirCatalog, _, theirProgress) = try await LocalSupabase.app(other)
+            try await theirProgress.save(movieId: movie, position: 70)
+
+            let duration = try #require(try await catalog.movie(id: movie)).movie.durationSeconds
+            try await progress.save(movieId: movie, position: Double(duration))
+            let detail = try #require(try await catalog.movie(id: movie))
+            #expect(ProgressRules.isWatched(detail.positionSeconds, duration: duration))
+            #expect(ProgressRules.watchedLabel(detail) == "Vista")
+
+            try await progress.clear(movieId: movie)
+            #expect(try await catalog.movie(id: movie)?.positionSeconds == nil)
+            #expect(try await theirCatalog.movie(id: movie)?.positionSeconds == 70)
+            // Quitar lo que no está no falla
+            try await progress.clear(movieId: movie)
+        }
+    }
+
     @Test("IPAD-10 listas: crear con algo, marcar, quitar, reproducir y lo que sigue; ajenas no existen")
     func playlists() async throws {
         try await cleaningUp { cleanup in

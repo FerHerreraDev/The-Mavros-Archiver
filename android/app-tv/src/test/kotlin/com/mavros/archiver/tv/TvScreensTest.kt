@@ -268,6 +268,28 @@ class TvScreensTest {
         compose.onNodeWithTag("tv-open-series").assertDoesNotExist()
     }
 
+    @Test fun `WATCHED-01 con el control remoto se marca como vista y vista lleva palomita`() {
+        var toggles = 0
+        content {
+            TvDetailScreen(DetailUiState.Content(MovieDetail(movie("1", "Akira"), null)), onPlay = { _, _ -> }, onRetry = {}, onToggleWatched = { toggles++ })
+        }
+        compose.onNodeWithTag("tv-watched").assertTextContains("Marcar como vista")
+        compose.onNodeWithTag("tv-watched").requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals(1, toggles)
+    }
+
+    @Test fun `WATCHED-01 vista y el error si no se pudo quitar`() {
+        val m = movie("1", "Akira")
+        content {
+            TvDetailScreen(
+                DetailUiState.Content(MovieDetail(m, m.durationSeconds.toDouble())),
+                onPlay = { _, _ -> }, onRetry = {}, onToggleWatched = {}, watchedError = com.mavros.archiver.core.data.DataError.Network,
+            )
+        }
+        compose.onNodeWithTag("tv-watched").assertTextContains("✓ Vista")
+        compose.onNodeWithTag("tv-watched-error").assertTextContains("Sin conexión: no se pudo quitar. Intenta de nuevo.")
+    }
+
     // --- Listas (PL-07) ----------------------------------------------------------
 
     @Test fun `PL-07 mis listas - la primera enfocada y OK la abre`() {

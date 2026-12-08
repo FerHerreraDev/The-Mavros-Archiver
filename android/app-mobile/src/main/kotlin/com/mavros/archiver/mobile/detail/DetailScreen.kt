@@ -3,6 +3,16 @@ package com.mavros.archiver.mobile.detail
 import com.mavros.archiver.core.android.detail.DetailUiState
 import com.mavros.archiver.core.android.detail.DetailViewModel
 import com.mavros.archiver.core.android.detail.playLabel
+import com.mavros.archiver.core.android.detail.isWatched
+import com.mavros.archiver.core.android.detail.watchedErrorText
+import com.mavros.archiver.core.android.detail.watchedLabel
+import com.mavros.archiver.core.data.DataError
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,7 +61,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavros.archiver.core.design.MavrosColors
 import com.mavros.archiver.core.design.PosterImage
 import com.mavros.archiver.core.design.MonoLabel
-import com.mavros.archiver.core.model.MovieDetail
 import com.mavros.archiver.core.model.ProgressRules
 import com.mavros.archiver.core.model.formatDuration
 import com.mavros.archiver.mobile.ui.ErrorState
@@ -72,7 +81,11 @@ fun DetailScreen(
         if (resumed) viewModel.refresh() else resumed = true
         onPauseOrDispose { }
     }
-    DetailContent(state, onBack, { start -> (state as? DetailUiState.Content)?.detail?.movie?.let { onPlay(it, start) } }, viewModel::retry, extra, onOpenSeries)
+    val watchedError by viewModel.watchedError.collectAsStateWithLifecycle()
+    DetailContent(
+        state, onBack, { start -> (state as? DetailUiState.Content)?.detail?.movie?.let { onPlay(it, start) } }, viewModel::retry, extra, onOpenSeries,
+        onToggleWatched = viewModel::toggleWatched, watchedError = watchedError,
+    )
 }
 
 
@@ -85,6 +98,8 @@ fun DetailContent(
     onRetry: () -> Unit,
     extra: @Composable () -> Unit = {},
     onOpenSeries: (String) -> Unit = {},
+    onToggleWatched: (() -> Unit)? = null,
+    watchedError: DataError? = null,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -102,13 +117,22 @@ fun DetailContent(
             DetailUiState.NotAvailable -> Box(Modifier.fillMaxSize().padding(padding).testTag("not-available"), contentAlignment = Alignment.Center) {
                 Text("Esta película no está disponible.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            is DetailUiState.Content -> MovieDetailBody(state.detail, Modifier.padding(padding), onPlay, extra, onOpenSeries)
+            is DetailUiState.Content -> MovieDetailBody(state, Modifier.padding(padding), onPlay, extra, onOpenSeries, onToggleWatched, watchedError)
         }
     }
 }
 
 @Composable
-private fun MovieDetailBody(detail: MovieDetail, modifier: Modifier, onPlay: (Double) -> Unit, extra: @Composable () -> Unit, onOpenSeries: (String) -> Unit) {
+private fun MovieDetailBody(
+    content: DetailUiState.Content,
+    modifier: Modifier,
+    onPlay: (Double) -> Unit,
+    extra: @Composable () -> Unit,
+    onOpenSeries: (String) -> Unit,
+    onToggleWatched: (() -> Unit)?,
+    watchedError: DataError?,
+) {
+    val detail = content.detail
     val movie = detail.movie
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
@@ -159,6 +183,24 @@ private fun MovieDetailBody(detail: MovieDetail, modifier: Modifier, onPlay: (Do
         }
         // "Agregar a lista" (PL-07)
         extra()
+        // "Marcar como vista" (WATCHED-01)
+        onToggleWatched?.let { toggle ->
+            val watched = isWatched(detail)
+            OutlinedButton(
+                onClick = toggle,
+                enabled = !content.watchedBusy,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.fillMaxWidth().testTag("watched").semantics {
+                    role = Role.Switch
+                    stateDescription = if (watched) "Vista" else "No vista"
+                },
+            ) {
+                Icon(if (watched) Icons.Outlined.Check else Icons.Outlined.Visibility, contentDescription = null, tint = if (watched) MavrosColors.Accent else MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.width(8.dp))
+                Text(watchedLabel(detail))
+            }
+            watchedError?.let { Text(watchedErrorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("watched-error")) }
+        }
 
         movie.synopsis?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("synopsis")) }
     }

@@ -130,12 +130,15 @@ private fun SignedIn(container: MavrosContainer, userId: String) {
             val movieId = entry.toRoute<DetailRoute>().movieId
             val vm: DetailViewModel = viewModel(key = movieId, factory = viewModelFactory { initializer { DetailViewModel(container.catalog, movieId, container.progress) } })
             val state by vm.state.collectAsStateWithLifecycle()
+            val watchedError by vm.watchedError.collectAsStateWithLifecycle()
             TvDetailScreen(
                 state,
                 onPlay = { movie, start -> context.startActivity(TvPlayerActivity.intent(context, movie, start)) },
                 onRetry = vm::retry,
                 extra = { AddToList(container, PlaylistTarget.MovieTarget(movieId)) },
                 onOpenSeries = { nav.navigate(SeriesRoute(it)) },
+                onToggleWatched = vm::toggleWatched,
+                watchedError = watchedError,
             )
         }
         composable<SeriesRoute> { entry ->

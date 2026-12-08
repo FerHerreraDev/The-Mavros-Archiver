@@ -24,6 +24,12 @@ object ProgressRules {
         return ratio >= CONTINUE_MIN_RATIO && ratio < FINISHED_RATIO
     }
 
+    /** ¿Ya la vio? Desde 95 %, igual que "terminada" (WATCHED-01) */
+    fun isWatched(positionSeconds: Double?, durationSeconds: Int): Boolean {
+        if (positionSeconds == null || durationSeconds <= 0) return false
+        return positionSeconds / durationSeconds >= FINISHED_RATIO
+    }
+
     fun progressRatio(positionSeconds: Double, durationSeconds: Int): Float {
         if (durationSeconds <= 0) return 0f
         return (positionSeconds / durationSeconds).coerceIn(0.0, 1.0).toFloat()

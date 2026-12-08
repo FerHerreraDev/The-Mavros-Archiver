@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Play } from 'lucide-react'
+import { Check, Play } from 'lucide-react'
 import { formatDuration, seriesCount } from '@/lib/movies'
 import { progressRatio } from '@/lib/progress'
 import { episodeLabel } from '@/lib/series'
@@ -7,9 +7,9 @@ import type { CatalogMovie, CatalogSeries, ContinueItem } from '@/lib/data/catal
 import { PosterImage } from './poster-image'
 
 type Poster = Pick<CatalogMovie, 'poster_url' | 'poster_image_url' | 'poster_thumbhash'>
-type CardProps = { href: string; label: string; title: string; meta: string; poster: Poster; ratio?: number | null }
+type CardProps = { href: string; label: string; title: string; meta: string; poster: Poster; ratio?: number | null; watched?: boolean }
 
-function PosterCard({ href, label, title, meta, poster, ratio = null }: CardProps) {
+function PosterCard({ href, label, title, meta, poster, ratio = null, watched = false }: CardProps) {
   return (
     // Sin precarga: el catálogo tiene decenas de tarjetas y precargar cada página saturaba la conexión
     // (y el servidor) justo cuando tocabas una. Se pide al tocarla.
@@ -30,6 +30,12 @@ function PosterCard({ href, label, title, meta, poster, ratio = null }: CardProp
             <Play className="ml-0.5 h-5 w-5 fill-current" />
           </span>
         </div>
+        {watched && (
+          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur" data-testid="watched-badge">
+            <Check className="h-3 w-3 text-accent" aria-hidden />
+            Vista
+          </span>
+        )}
         {ratio !== null && (
           <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60" role="progressbar" aria-label="Progreso" aria-valuenow={Math.round(ratio * 100)} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full bg-accent" style={{ width: `${ratio * 100}%` }} />
@@ -44,7 +50,7 @@ function PosterCard({ href, label, title, meta, poster, ratio = null }: CardProp
   )
 }
 
-type Props = { movie: CatalogMovie; positionSeconds?: number; episode?: ContinueItem['episode'] }
+type Props = { movie: CatalogMovie & { watched?: boolean }; positionSeconds?: number; episode?: ContinueItem['episode'] }
 
 /**
  * Tarjeta de póster (CAT-03). Lleva al detalle de la película (CAT-09); en "Seguir viendo", a reproducir. Con `positionSeconds` muestra la barra de "Seguir viendo" (CAT-06).
@@ -71,11 +77,12 @@ export function MovieCard({ movie, positionSeconds, episode }: Props) {
   return (
     <PosterCard
       href={href}
-      label={`Ver ${movie.title}`}
+      label={movie.watched ? `Ver ${movie.title} (vista)` : `Ver ${movie.title}`}
       title={movie.title}
       meta={[movie.release_year, formatDuration(movie.duration_seconds)].filter(Boolean).join(' · ')}
       poster={movie}
       ratio={ratio}
+      watched={movie.watched}
     />
   )
 }

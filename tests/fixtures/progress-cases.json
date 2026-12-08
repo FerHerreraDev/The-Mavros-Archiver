@@ -1,5 +1,5 @@
 {
-  "_comment": "Casos compartidos web <-> Android (MOB-10). Los usan tests/unit/progress-parity.test.ts y ProgressRulesTest.kt",
+  "_comment": "Casos compartidos web <-> Android (MOB-10). Los usan tests/unit/progress-parity.test.ts, ProgressRulesTest.kt y SharedCasesTests.swift",
   "resumePosition": [
     { "position": null, "duration": 6000, "expected": 0 },
     { "position": 0, "duration": 6000, "expected": 0 },
@@ -18,6 +18,14 @@
     { "position": 300, "duration": 6000, "expected": true },
     { "position": 5699, "duration": 6000, "expected": true },
     { "position": 5700, "duration": 6000, "expected": false },
+    { "position": 50, "duration": 0, "expected": false }
+  ],
+  "isWatched": [
+    { "position": null, "duration": 6000, "expected": false },
+    { "position": 0, "duration": 6000, "expected": false },
+    { "position": 5699, "duration": 6000, "expected": false },
+    { "position": 5700, "duration": 6000, "expected": true },
+    { "position": 6000, "duration": 6000, "expected": true },
     { "position": 50, "duration": 0, "expected": false }
   ]
 }

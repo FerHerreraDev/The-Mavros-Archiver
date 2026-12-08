@@ -44,6 +44,18 @@ class ProgressRulesTest {
     }
 
     @Test
+    fun `WATCHED-01 isWatched coincide con la web`() {
+        val list = cases["isWatched"]!!.jsonArray
+        check(list.isNotEmpty())
+        for (case in list.map { it.jsonObject }) {
+            val position = case["position"]!!.jsonPrimitive.doubleOrNull
+            val duration = case["duration"]!!.jsonPrimitive.int
+            val expected = case["expected"]!!.jsonPrimitive.boolean
+            assertEquals(expected, ProgressRules.isWatched(position, duration), "isWatched($position, $duration)")
+        }
+    }
+
+    @Test
     fun `progressRatio se limita a 0 a 1`() {
         assertEquals(0f, ProgressRules.progressRatio(-5.0, 100))
         assertEquals(0.5f, ProgressRules.progressRatio(50.0, 100))

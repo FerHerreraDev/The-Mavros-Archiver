@@ -77,6 +77,16 @@ public final class ProgressRepository: Sendable {
 }
 
 public extension ProgressRepository {
+    /// Borra el progreso de esa película: "marcar como no vista" (WATCHED-02)
+    func clear(movieId: String) async throws(DataError) {
+        do {
+            try await client.from("watch_progress").delete(returning: .minimal).eq("movie_id", value: movieId).execute()
+            NotificationCenter.default.post(name: .mavrosProgressSaved, object: movieId)
+        } catch {
+            throw DataError.from(error)
+        }
+    }
+
     private struct UpdatedAt: Decodable { let movie_id: String; let updated_at: String }
 
     /// updated_at (ms) del progreso guardado de cada película; nil si no se pudo preguntar (DL-05)

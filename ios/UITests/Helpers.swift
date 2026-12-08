@@ -3,6 +3,12 @@ import XCTest
 extension XCTestCase {
     var env: [String: String] { ProcessInfo.processInfo.environment }
 
+    /// Espera a que el texto de un elemento sea [label] (p. ej. un botón que cambia al tocarlo)
+    func waitForLabel(_ element: XCUIElement, _ label: String, timeout: TimeInterval = 10) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
     /// La app con un llavero propio (empieza sin sesión)
     func launchApp(keychain: String = "uitest-\(UUID().uuidString)") -> XCUIApplication {
         // Una prueba anterior pudo dejar el simulador en horizontal

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, Play } from 'lucide-react'
 import { getSeriesPage } from '@/lib/data/catalog'
 import { formatDuration, formatTimestamp } from '@/lib/movies'
-import { isInProgress, progressRatio } from '@/lib/progress'
+import { isInProgress, isWatched, progressRatio } from '@/lib/progress'
 import { episodeLabel, type NextUp } from '@/lib/series'
 import type { CatalogEpisode } from '@/lib/data/catalog'
 import { PosterImage } from '@/components/catalog/poster-image'
@@ -11,6 +11,7 @@ import { seriesCount } from '@/components/catalog/movie-card'
 import { SeasonSelect } from '@/components/series/season-select'
 import { playlistMembership } from '@/lib/data/playlists'
 import { AddToList } from '@/components/lists/add-to-list'
+import { WatchedButton } from '@/components/catalog/watched-button'
 import { cn } from '@/lib/utils'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -124,13 +125,13 @@ export default async function SeriesPage({
 function EpisodeRow({ episode: e, position, isNext }: { episode: CatalogEpisode; position: number | undefined; isNext: boolean }) {
   const ratio = position !== undefined && isInProgress(position, e.duration) ? progressRatio(position, e.duration) : null
   return (
-    <li>
+    <li className="flex items-center gap-2">
       <Link
         href={`/dashboard/watch/${e.slug}`}
         aria-label={`Ver ${episodeLabel(e.season, e.episode)} ${e.title}`}
         aria-current={isNext ? 'true' : undefined}
         className={cn(
-          'group flex gap-4 rounded-2xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          'group flex min-w-0 flex-1 gap-4 rounded-2xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
           isNext ? 'border-accent/60 bg-accent/5' : 'border-border bg-card/40 hover:bg-card'
         )}
       >
@@ -160,6 +161,10 @@ function EpisodeRow({ episode: e, position, isNext }: { episode: CatalogEpisode;
           {e.synopsis && <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">{e.synopsis}</p>}
         </div>
       </Link>
+      {/* Fuera del enlace: un botón no va dentro de otro elemento que se toca (WATCHED-02) */}
+      {e.status === 'published' && (
+        <WatchedButton movieId={e.id} watched={isWatched(position, e.duration)} title={`${episodeLabel(e.season, e.episode)} ${e.title}`} compact episode />
+      )}
     </li>
   )
 }

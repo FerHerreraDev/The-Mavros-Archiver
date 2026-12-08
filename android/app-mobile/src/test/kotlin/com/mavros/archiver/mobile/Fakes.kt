@@ -106,10 +106,20 @@ class FakePlaybackRepository(var result: DataResult<PlaybackSource?> = DataResul
 
 class FakeProgressRepository : ProgressRepository {
     val writes = mutableListOf<Pair<String, Double>>()
+    val cleared = mutableListOf<String>()
+    /** null = todo bien; si no, save y clear fallan con ese error */
+    var failWith: com.mavros.archiver.core.data.DataError? = null
     private val _saved = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
     override val saved: kotlinx.coroutines.flow.SharedFlow<String> = _saved
     override suspend fun save(movieId: String, positionSeconds: Double): DataResult<Unit> {
+        failWith?.let { return DataResult.Failure(it) }
         writes += movieId to positionSeconds
+        _saved.emit(movieId)
+        return DataResult.Success(Unit)
+    }
+    override suspend fun clear(movieId: String): DataResult<Unit> {
+        failWith?.let { return DataResult.Failure(it) }
+        cleared += movieId
         _saved.emit(movieId)
         return DataResult.Success(Unit)
     }

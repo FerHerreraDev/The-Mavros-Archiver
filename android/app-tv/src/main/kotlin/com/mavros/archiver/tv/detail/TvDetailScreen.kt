@@ -30,12 +30,15 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.mavros.archiver.core.android.detail.DetailUiState
 import com.mavros.archiver.core.android.detail.playLabel
+import com.mavros.archiver.core.android.detail.isWatched
+import com.mavros.archiver.core.android.detail.watchedErrorText
+import com.mavros.archiver.core.android.detail.watchedLabel
+import com.mavros.archiver.core.data.DataError
 import com.mavros.archiver.core.design.MavrosColors
 import com.mavros.archiver.core.design.MavrosLoader
 import com.mavros.archiver.core.design.MonoLabel
 import com.mavros.archiver.core.design.PosterImage
 import com.mavros.archiver.core.model.Movie
-import com.mavros.archiver.core.model.MovieDetail
 import com.mavros.archiver.core.model.ProgressRules
 import com.mavros.archiver.core.model.formatDuration
 import com.mavros.archiver.tv.catalog.Message
@@ -49,19 +52,29 @@ fun TvDetailScreen(
     onRetry: () -> Unit,
     extra: @Composable () -> Unit = {},
     onOpenSeries: (String) -> Unit = {},
+    onToggleWatched: (() -> Unit)? = null,
+    watchedError: DataError? = null,
 ) {
     Box(Modifier.fillMaxSize().background(MavrosColors.Background)) {
         when (state) {
             DetailUiState.Loading -> MavrosLoader(Modifier.align(Alignment.Center).testTag("tv-loading"), size = 72.dp)
             is DetailUiState.Error -> Message(errorText(state.error), onRetry)
             DetailUiState.NotAvailable -> Message("Esta película no está disponible.", null)
-            is DetailUiState.Content -> Body(state.detail, onPlay, extra, onOpenSeries)
+            is DetailUiState.Content -> Body(state, onPlay, extra, onOpenSeries, onToggleWatched, watchedError)
         }
     }
 }
 
 @Composable
-private fun Body(detail: MovieDetail, onPlay: (Movie, Double) -> Unit, extra: @Composable () -> Unit, onOpenSeries: (String) -> Unit) {
+private fun Body(
+    content: DetailUiState.Content,
+    onPlay: (Movie, Double) -> Unit,
+    extra: @Composable () -> Unit,
+    onOpenSeries: (String) -> Unit,
+    onToggleWatched: (() -> Unit)?,
+    watchedError: DataError?,
+) {
+    val detail = content.detail
     val movie = detail.movie
     val play = remember { FocusRequester() }
     LaunchedEffect(movie.id) { runCatching { play.requestFocus() } }
@@ -90,6 +103,13 @@ private fun Body(detail: MovieDetail, onPlay: (Movie, Double) -> Unit, extra: @C
             }
             // "Agregar a lista" (PL-07)
             extra()
+            // "Marcar como vista" (WATCHED-01): con el control remoto, como los demás botones
+            onToggleWatched?.let { toggle ->
+                OutlinedButton(onClick = toggle, enabled = !content.watchedBusy, modifier = Modifier.testTag("tv-watched")) {
+                    Text(if (isWatched(detail)) "✓ ${watchedLabel(detail)}" else watchedLabel(detail))
+                }
+                watchedError?.let { Text(watchedErrorText(it), color = MavrosColors.Accent, modifier = Modifier.testTag("tv-watched-error")) }
+            }
             Spacer(Modifier.height(8.dp))
             movie.synopsis?.let { Text(it, color = MavrosColors.Foreground, maxLines = 8, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
         }
