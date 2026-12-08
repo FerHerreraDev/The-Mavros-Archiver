@@ -38,7 +38,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.561.0",
-    "motion": "14.3.0",
+    "motion": "15.0.1",
     "next": "16.5.1",
     "radix-ui": "^1.8.4",
     "react": "19.3.1",
